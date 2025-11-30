@@ -9,9 +9,9 @@ from config import MODEL_CONFIG, TOKENIZER_NAME
 
 class SmolLM2Lightning(pl.LightningModule):
     """PyTorch Lightning module for SmolLM2 training."""
-    
+
     def __init__(
-        self, 
+        self,
         vocab_size: int,
         block_size: int,
         lr: float,
@@ -22,24 +22,27 @@ class SmolLM2Lightning(pl.LightningModule):
     ):
         super().__init__()
         self.save_hyperparameters()
-        
+
         # Build model config
         config_dict = MODEL_CONFIG.copy()
         config_dict["vocab_size"] = vocab_size
         config = LlamaConfig(**config_dict)
-        
+
         # Initialize model
         self.model = LlamaForCausalLM(config)
-        
+
         # Load tokenizer
         self.tokenizer = AutoTokenizer.from_pretrained(TOKENIZER_NAME)
         if self.tokenizer.pad_token is None:
             self.tokenizer.pad_token = self.tokenizer.eos_token
-        
+
         # Load pretrained weights if specified
         if pretrained_path:
             self._load_pretrained(pretrained_path)
-        
+
+        # Store reference to train sampler for state management
+        self.train_sampler = None
+
         # Log parameter count
         param_count = sum(p.numel() for p in self.model.parameters())
         print(f"Model parameter count: {param_count:,}")
@@ -59,7 +62,7 @@ class SmolLM2Lightning(pl.LightningModule):
     def training_step(self, batch, batch_idx):
         outputs = self.model(**batch)
         loss = outputs.loss
-        
+
         # Log metrics
         self.log('train_loss', loss, prog_bar=True, on_step=True, on_epoch=False, logger=True)
         """
@@ -67,6 +70,17 @@ class SmolLM2Lightning(pl.LightningModule):
         self.log('train_perplexity', perplexity, prog_bar=False, on_step=True, on_epoch=False, logger=True)
         """
         return loss
+
+    def on_train_batch_end(self, outputs, batch, batch_idx):
+        """Update sampler position after each batch."""
+        if self.train_sampler is not None:
+            # Infer batch size from the actual batch
+            actual_batch_size = batch['input_ids'].size(0)
+            new_position = min(
+                self.train_sampler.position + actual_batch_size,
+                self.train_sampler.num_samples
+            )
+            self.train_sampler.set_position(new_position)
 
     def validation_step(self, batch, batch_idx):
         outputs = self.model(**batch)
@@ -126,14 +140,36 @@ class SmolLM2Lightning(pl.LightningModule):
         scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda)
         return [optimizer], [{"scheduler": scheduler, "interval": "step"}]
 
+    def on_save_checkpoint(self, checkpoint):
+        """Save sampler state with model checkpoint (backup mechanism)."""
+        # Note: StatefulDataLoader also saves sampler state via state_dict()
+        # This provides a backup in case DataLoader state isn't saved
+        if self.train_sampler is not None:
+            checkpoint['sampler_state'] = self.train_sampler.state_dict()
+            print(f"💾 Model checkpoint: Saved sampler state (epoch={self.train_sampler.epoch}, position={self.train_sampler.position})")
+
+    def on_load_checkpoint(self, checkpoint):
+        """Restore sampler state from checkpoint (backup mechanism)."""
+        # Note: PyTorch Lightning's DataLoader resumption will handle this primarily
+        # This serves as a backup for manual checkpoint loading
+        if 'sampler_state' in checkpoint and self.train_sampler is not None:
+            # Only restore if DataLoader hasn't already done so
+            if self.train_sampler.position == 0:
+                self.train_sampler.load_state_dict(checkpoint['sampler_state'])
+                print(f"📂 Model checkpoint: Restored sampler state")
+
+    def set_train_sampler(self, sampler):
+        """Set the train sampler reference for state management."""
+        self.train_sampler = sampler
+
     def generate_text(self, prompt: str, max_new_tokens: int = 100, temperature: float = 0.7):
         """Generate text from a prompt."""
         self.model.eval()
         device = next(self.model.parameters()).device
-        
+
         input_ids = self.tokenizer.encode(prompt, return_tensors="pt").to(device)
         attention_mask = torch.ones_like(input_ids)
-        
+
         with torch.no_grad():
             gen_outputs = self.model.generate(
                 input_ids,
@@ -143,5 +179,5 @@ class SmolLM2Lightning(pl.LightningModule):
                 temperature=temperature,
                 pad_token_id=self.tokenizer.pad_token_id
             )
-        
+
         return self.tokenizer.decode(gen_outputs[0], skip_special_tokens=True)

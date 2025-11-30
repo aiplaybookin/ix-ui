@@ -1,3 +1,7 @@
 input.txt
 logs/
 checkpoints/
+__pycache__/
+*.pyc
+hf_model/
+archive_logs.zip
