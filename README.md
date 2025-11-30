@@ -8,6 +8,11 @@
 6. Upload Model to huggingface.
 
 ## Key Highlights:
+### Compute and Time
+- Used **RTX 3090 (24 GB VRAM, 117 GB RAM, 32 vCPUs )** from https://www.runpod.io/ at 💰$0.46/hr.
+- Time almost **35-40 minutes** (5000 + 50 steps).
+- GPU usage 97-100% (forgot to take snapshot😭).
+
 ### 135M model parameters - Let's see below how -
 
 We are using below hyperparameters for model :
@@ -216,6 +221,11 @@ With random weights initialization
 ### Training resumed
 ![train-resume](./images/03-training-resume.png)
 
+### Inference 
+Sample exmaples
+
+![samples](./images/04-inference.png)
+
 ### Training Loss curve
 ![train-loss](./images/06-train-loss.png)
 
@@ -245,19 +255,23 @@ max_steps  = 5000    # 5000 weight updates
 3. ```tie_embeddings=True``` saves 28M parameters, efficient reuse for small models
 4. ```num_kv_heads=3``` GQA (9Q, 3KV), reduces memory and maintains quality.
 
-# Install dependencies
+#### Install dependencies
+```
 pip install -r requirements.txt
+```
 
-# Train the model
+#### Train the model
+```
 python train.py
-
-# Watch GPU
+```
+#### Watch GPU
 ```
 watch -n 1 nvidia-smi
 ```
-
-# Run inference/demo
-```python inference.py```
+#### Run inference/demo
+```
+python inference.py
+```
 
 # Upload to Hugging Face
 ```
