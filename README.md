@@ -1,4 +1,11 @@
 # Training SmolL2-135M from scratch
+## Objective:
+1. Create ```model.py``` which has architecture same as that of the https://huggingface.co/HuggingFaceTB/SmolLM2-135M .
+2. Load the open source weights and verify the architecture.
+3. Train for 5000 steps and save checkpoints at 500 interval. Later stop.
+4. Resume training for further 50 steps.
+5. Use logger, proper stateful data sampler etc.
+6. Upload Model to huggingface.
 
 ## Key Highlights:
 ### 135M model parameters - Let's see below how -
@@ -98,6 +105,17 @@ Attention Total = 331,776 + 110,592 + 110,592 + 331,776
 ```
 
 **Analogy**
+## The Roles: Q, K, and V
+What these matrices actually do in simple terms -
+
+* Query (Q) = The Analyst asking a question. ("I am looking for dates," "I am looking for names," "I am looking for verbs.")
+
+* Key (K) = The File Folder Label. ("This folder contains dates," "This folder contains names.")
+
+* Value (V) = The Content. (The actual papers inside the folder.)
+
+The attention mechanism is simply the Analyst (Q) matching their question to the right Label (K) to retrieve the Content (V).
+
 
 The difference lies in how we resource the team. In this model, we have 9 Analysts (Heads).
 
@@ -187,7 +205,31 @@ As we have ```tie_word_embeddings = True```
 └────────────────────────────────────────────────────┘
 ```
 
-### Things to know
+# Training Results
+### Training Model validation from HF
+![trani-validation](./images/01-training.png)
+
+### Training begins
+With random weights initialization
+![train-begins](./images/03-training-resume.png)
+
+### Training resumed
+![train-resume](./images/03-training-resume.png)
+
+### Training Loss curve
+![train-loss](./images/06-train-loss.png)
+
+### Validation loss curve
+*Validation dataset was not appropriate - very small size and sample.
+![validation_loss](./images/07-val-loss.png)
+
+### Upload to Huggingface Models
+Link : https://huggingface.co/vikashkr117/smollm2-135m-raw-trained
+
+![upload-hf](./images/05-upload-hf.png)
+
+
+## Things to know
 1. Trained on ~41 Million tokens!
 ```
 block_size = 1024    # Model sees 1024 tokens at a time
@@ -215,28 +257,21 @@ watch -n 1 nvidia-smi
 ```
 
 # Run inference/demo
-python inference.py
+```python inference.py```
 
 # Upload to Hugging Face
+```
 huggingface-cli login
 python upload_to_hf.py
-
+```
 # View training logs
+```
 tensorboard --logdir=logs/
+```
 
-## The Roles: Q, K, and V
-What these matrices actually do in simple terms -
-
-* Query (Q) = The Analyst asking a question. ("I am looking for dates," "I am looking for names," "I am looking for verbs.")
-
-* Key (K) = The File Folder Label. ("This folder contains dates," "This folder contains names.")
-
-* Value (V) = The Content. (The actual papers inside the folder.)
-
-The attention mechanism is simply the Analyst (Q) matching their question to the right Label (K) to retrieve the Content (V).
 
 
 ## Known issues: 
 1. Fix validation dataset : There should be a split of data from the file and validatin dataset should be different.
     - Current using a small set of same train set.
-2. During validation : CPU/ GPU is not used efficiently
+2. During validation : CPU/ GPU is not used efficiently.

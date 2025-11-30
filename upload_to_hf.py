@@ -43,13 +43,13 @@ tags:
 
 # {HF_CONFIG['model_name']}
 
-This model is a fine-tuned version of [SmolLM2-135M](https://huggingface.co/HuggingFaceTB/SmolLM2-135M).
+This model is a custom trained of [SmolLM2-135M](https://huggingface.co/HuggingFaceTB/SmolLM2-135M) from scratch.
 
 ## Model Details
 
 - **Base Model:** SmolLM2-135M
 - **Parameters:** ~135M
-- **Training:** Fine-tuned using PyTorch Lightning
+- **Training:** Custom trained using PyTorch Lightning
 
 ## Usage
 ```python
