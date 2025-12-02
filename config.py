@@ -31,10 +31,10 @@ TRAIN_CONFIG = {
 }
 
 # Data settings
-DATA_CONFIG = {
     "train_file": "input.txt",
-    "val_block_size": 128,
-    "val_subset_size": 2000,
+    "val_split_fraction": 0.1,  # 10% for validation
+    "val_block_size": 1024,     # Match train block size for consistency, or keep smaller if needed
+    "val_subset_size": None,    # Use full validation split
     "num_workers": 8,
     "val_num_workers": 2,
 }

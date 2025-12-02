@@ -40,7 +40,9 @@ def create_dataloaders(tokenizer, sample_offset: int = 0, seed: int = SEED):
         DATA_CONFIG["train_file"],
         tokenizer,
         TRAIN_CONFIG["block_size"],
-        token_offset=sample_offset  # This is the starting token position
+        token_offset=sample_offset,
+        split='train',
+        val_fraction=DATA_CONFIG["val_split_fraction"]
     )
 
     if len(train_dataset) == 0:
@@ -61,17 +63,20 @@ def create_dataloaders(tokenizer, sample_offset: int = 0, seed: int = SEED):
         pin_memory=True
     )
 
-    # Validation dataset (no offset - validate on full data)
+    # Validation dataset
     val_dataset = TextDataset(
         DATA_CONFIG["train_file"],
         tokenizer,
         block_size=DATA_CONFIG["val_block_size"],
-        token_offset=0  # Validation uses full data
+        split='val',
+        val_fraction=DATA_CONFIG["val_split_fraction"]
     )
-    val_subset_size = min(DATA_CONFIG["val_subset_size"], len(val_dataset))
-
-    if val_subset_size > 0:
-        val_dataset = Subset(val_dataset, list(range(val_subset_size)))
+    
+    # Optional: Limit validation size if specified
+    if DATA_CONFIG["val_subset_size"] is not None:
+        val_subset_size = min(DATA_CONFIG["val_subset_size"], len(val_dataset))
+        if val_subset_size > 0:
+             val_dataset = Subset(val_dataset, list(range(val_subset_size)))
 
     val_loader = DataLoader(
         val_dataset,
@@ -105,11 +110,22 @@ def get_dataset_info(tokenizer):
     with open(DATA_CONFIG["train_file"], 'r') as f:
         text = f.read()
     total_tokens = len(tokenizer.encode(text))
-    total_samples = total_tokens - TRAIN_CONFIG["block_size"]
-    steps_per_epoch = total_samples // TRAIN_CONFIG["batch_size"]
+    
+    # Calculate train tokens based on split
+    val_tokens = int(total_tokens * DATA_CONFIG["val_split_fraction"])
+    train_tokens = total_tokens - val_tokens
+    
+    # Calculate samples using non-overlapping stride
+    # We need block_size + 1 tokens per sample
+    if train_tokens < TRAIN_CONFIG["block_size"] + 1:
+        total_samples = 0
+    else:
+        total_samples = (train_tokens - 1) // TRAIN_CONFIG["block_size"]
+        
+    steps_per_epoch = max(1, total_samples // TRAIN_CONFIG["batch_size"])
     
     return {
-        "total_tokens": total_tokens,
+        "total_tokens": train_tokens, # Report train tokens
         "total_samples": total_samples,
         "steps_per_epoch": steps_per_epoch,
     }
