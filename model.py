@@ -1,14 +1,15 @@
-"""SmolLM2 Lightning Module."""
+"""DeepSeek Lightning Module."""
 
 import torch
 import pytorch_lightning as pl
-from transformers import AutoTokenizer, LlamaConfig, LlamaForCausalLM
+from transformers import AutoTokenizer
 
 from config import MODEL_CONFIG, TOKENIZER_NAME
+from deepseek_model import DeepSeekForCausalLM
 
 
 class SmolLM2Lightning(pl.LightningModule):
-    """PyTorch Lightning module for SmolLM2 training."""
+    """PyTorch Lightning module for DeepSeek training."""
 
     def __init__(
         self,
@@ -26,35 +27,29 @@ class SmolLM2Lightning(pl.LightningModule):
         # Build model config
         config_dict = MODEL_CONFIG.copy()
         config_dict["vocab_size"] = vocab_size
-        config = LlamaConfig(**config_dict)
 
-        # Initialize model
-        self.model = LlamaForCausalLM(config)
+        # Initialize DeepSeek model
+        self.model = DeepSeekForCausalLM(config_dict)
 
         # Load tokenizer
         self.tokenizer = AutoTokenizer.from_pretrained(TOKENIZER_NAME)
         if self.tokenizer.pad_token is None:
             self.tokenizer.pad_token = self.tokenizer.eos_token
 
-        # Load pretrained weights if specified
+        # Note: pretrained_path not supported for custom DeepSeek architecture
         if pretrained_path:
-            self._load_pretrained(pretrained_path)
+            print(f"⚠️  Warning: Pretrained weights loading not supported for DeepSeek architecture")
+            print(f"   Training from scratch with random initialization")
 
         # Store reference to train sampler for state management
         self.train_sampler = None
 
         # Log parameter count
         param_count = sum(p.numel() for p in self.model.parameters())
-        print(f"Model parameter count: {param_count:,}")
-
-    def _load_pretrained(self, pretrained_path: str):
-        """Load pretrained weights."""
-        pretrained_model = LlamaForCausalLM.from_pretrained(
-            pretrained_path,
-            torch_dtype=torch.bfloat16,
-        )
-        self.model.load_state_dict(pretrained_model.state_dict(), strict=True)
-        print(f"✅ Pretrained weights loaded from: {pretrained_path}")
+        print(f"DeepSeek Model parameter count: {param_count:,}")
+        print(f"  - MLHA enabled with compression ratio 8 (kv_lora_rank={config_dict['kv_lora_rank']})")
+        print(f"  - MoE enabled: {config_dict['num_experts']} experts, top-k={config_dict['moe_top_k']}")
+        print(f"  - Shared experts: {config_dict['num_shared_experts']}")
 
     def forward(self, input_ids, attention_mask=None, labels=None):
         return self.model(input_ids=input_ids, attention_mask=attention_mask, labels=labels)

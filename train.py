@@ -165,7 +165,7 @@ def train_phase1(model, train_loader, val_loader, train_sampler, logger, dataset
     return final_ckpt, TRAIN_CONFIG["max_steps"]
 
 
-def train_phase2(checkpoint_path, tokenizer, logger, dataset_info, completed_steps: int, extra_steps: int = 50):
+def train_phase2(checkpoint_path, tokenizer, logger, dataset_info, completed_steps: int, extra_steps: int = 2500):
     """Phase 2: Continue training from checkpoint using stateful sampler."""
     print("\n" + "=" * 60)
     print(f"PHASE 2: Resuming from checkpoint for {extra_steps} more steps")
@@ -266,25 +266,18 @@ def main():
     logger = TensorBoardLogger(LOG_DIR, name=EXPERIMENT_NAME)
     
     # ============================================================
-    # PHASE 0: Validate architecture with pretrained weights
+    # PHASE 1: Train DeepSeek model from scratch (sample_offset = 0)
     # ============================================================
     print("\n" + "=" * 60)
-    print("PHASE 0: Validating Model Architecture")
+    print("DEEPSEEK ARCHITECTURE TRAINING")
+    print("=" * 60)
+    print("MLHA: Multi-head Latent Attention (compression ratio 8)")
+    print("MoE: 8 experts, 1 shared expert, top-k=2")
+    print("Loss-free load balancing: No auxiliary loss")
     print("=" * 60 + "\n")
-    
-    pretrained_model = SmolLM2Lightning(
-        vocab_size=VOCAB_SIZE,
-        block_size=TRAIN_CONFIG["block_size"],
-        lr=TRAIN_CONFIG["max_lr"],
-        warmup_steps=TRAIN_CONFIG["warmup_steps"],
-        max_steps=TRAIN_CONFIG["max_steps"],
-        min_lr=TRAIN_CONFIG["min_lr"],
-        pretrained_path=PRETRAINED_PATH
-    )
-    print(pretrained_model)
-    
+
     # ============================================================
-    # PHASE 1: Train from scratch (sample_offset = 0)
+    # PHASE 1: Initial training
     # ============================================================
     train_loader, val_loader, train_sampler = create_dataloaders(tokenizer, sample_offset=0)
 
@@ -314,7 +307,7 @@ def main():
         logger,
         dataset_info,
         completed_steps=completed_steps,
-        extra_steps=50
+        extra_steps=2500  # Continue for 2500 more steps (total 12500)
     )
     
     print("\n" + "=" * 60)
