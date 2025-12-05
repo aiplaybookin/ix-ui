@@ -33,7 +33,7 @@ MODEL_CONFIG = {
 # Training hyperparameters
 TRAIN_CONFIG = {
     "block_size": 1024,
-    "batch_size": 8,
+    "batch_size": 4,
     "max_lr": 0.003,
     "min_lr": 0.0,
     "warmup_steps": 10,
@@ -69,7 +69,7 @@ SEED = 42
 # Hugging Face upload settings
 HF_CONFIG = {
     "username": "vikashkr117",
-    "model_name": "smollm2-135m-raw-trained",
+    "model_name": "deepseek-1B-raw-trained",
     "private": False,
 }
 
